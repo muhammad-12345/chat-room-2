@@ -1,229 +1,204 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-// src/pages/Room.tsx
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { useWebRTC } from "../hooks/useWebRTC";
+import type { User } from "../api/client";
 
 interface RoomProps {
-  user: any;
+  user: User;
   onLogout: () => void;
 }
 
-function AudioPlayer({ stream, muted = false }: { stream: MediaStream | null; muted?: boolean }) {
-  const ref = useRef<HTMLAudioElement | null>(null);
-
-  useEffect(() => {
-    if (ref.current && stream) {
-      // srcObject is not a JSX prop, set it via ref
-      (ref.current as any).srcObject = stream;
-      // ensure playback (some browsers need an explicit play call)
-      ref.current.play().catch(() => {});
-    }
-  }, [stream]);
-
-  return <audio ref={ref} autoPlay muted={muted} />;
+interface Message {
+  id: string;
+  text: string;
+  sender: string;
+  timestamp: Date;
 }
 
-export default function RoomPage({ user, onLogout }: RoomProps) {
-  const roomId = new URLSearchParams(location.search).get("id") || "demo-room";
-  const { socket, localStream, peers } = useWebRTC(roomId);
+function Room({ user, onLogout }: RoomProps) {
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: '1',
+      text: 'Welcome to the chat room! 👋',
+      sender: 'System',
+      timestamp: new Date()
+    }
+  ]);
+  const [newMessage, setNewMessage] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const [text, setText] = useState("");
-  const [messages, setMessages] = useState<{ sid: string; text: string; ts: number }[]>([]);
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
-  // Subscribe to chat on the SAME socket namespace managed by the hook
   useEffect(() => {
-    const s = socket.current;
-    if (!s) return;
+    scrollToBottom();
+  }, [messages]);
 
-    const onChat = (msg: any) => setMessages(m => [...m, msg]);
-    s.on("chat:message", onChat);
+  const handleSendMessage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMessage.trim()) return;
 
-    return () => {
-      s.off("chat:message", onChat); // cleanup returns void (✅)
+    const message: Message = {
+      id: Date.now().toString(),
+      text: newMessage.trim(),
+      sender: user.displayName,
+      timestamp: new Date()
     };
-  }, [socket]);
 
-  function send() {
-    if (!text.trim()) return;
-    socket.current?.emit("chat:message", { roomId, text });
-    setText("");
-  }
+    setMessages(prev => [...prev, message]);
+    setNewMessage('');
+    setIsTyping(false);
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage(e);
+    }
+  };
+
+  const formatTime = (date: Date) => {
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
       {/* Header */}
-      <motion.header 
-        initial={{ y: -100, opacity: 0 }}
+      <motion.header
+        initial={{ y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         className="bg-white shadow-sm border-b border-gray-200"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-4">
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                className="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center"
-              >
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                </svg>
-              </motion.div>
+              <div className="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
+                <span className="text-white font-bold text-lg">
+                  {user.displayName.charAt(0).toUpperCase()}
+                </span>
+              </div>
               <div>
-                <h1 className="text-xl font-bold text-gray-900">Chat Room</h1>
-                <p className="text-sm text-gray-500">Room: {roomId}</p>
+                <h1 className="text-xl font-semibold text-gray-900">Chat Room</h1>
+                <p className="text-sm text-gray-500">Welcome back, {user.displayName}!</p>
               </div>
             </div>
             
             <div className="flex items-center space-x-4">
-              <div className="text-right">
-                <p className="text-sm font-medium text-gray-900">{user?.displayName}</p>
-                <p className="text-xs text-gray-500">{user?.email}</p>
-              </div>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+              <span className="text-sm text-gray-500">{user.email}</span>
+              <button
                 onClick={onLogout}
-                className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200"
+                className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
               >
                 Logout
-              </motion.button>
+              </button>
             </div>
           </div>
         </div>
       </motion.header>
 
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="grid lg:grid-cols-3 gap-6">
-          {/* Audio Players Section */}
-          <div className="lg:col-span-2">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6"
-            >
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Voice Participants</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Local User */}
-                <motion.div
-                  whileHover={{ scale: 1.02 }}
-                  className="bg-gradient-to-r from-blue-50 to-blue-100 rounded-xl p-4 border border-blue-200"
+      {/* Chat Container */}
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
+          {/* Messages Area */}
+          <div className="h-96 overflow-y-auto p-6 space-y-4">
+            {messages.map((message) => (
+              <motion.div
+                key={message.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={`flex ${message.sender === user.displayName ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
+                    message.sender === user.displayName
+                      ? 'bg-blue-500 text-white'
+                      : message.sender === 'System'
+                      ? 'bg-gray-100 text-gray-700'
+                      : 'bg-gray-200 text-gray-800'
+                  }`}
                 >
-                  <div className="flex items-center space-x-3 mb-3">
-                    <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
-                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                      </svg>
+                  {message.sender !== 'System' && (
+                    <div className={`text-xs mb-1 ${
+                      message.sender === user.displayName ? 'text-blue-100' : 'text-gray-500'
+                    }`}>
+                      {message.sender}
                     </div>
-                    <div>
-                      <p className="font-medium text-blue-900">You</p>
-                      <p className="text-xs text-blue-600">{user?.displayName}</p>
-                    </div>
+                  )}
+                  <div className="text-sm">{message.text}</div>
+                  <div className={`text-xs mt-1 ${
+                    message.sender === user.displayName ? 'text-blue-100' : 'text-gray-500'
+                  }`}>
+                    {formatTime(message.timestamp)}
                   </div>
-                  <AudioPlayer stream={localStream} muted />
-                  <div className="mt-2 text-xs text-blue-600">
-                    {localStream ? "🎤 Connected" : "🔴 Connecting..."}
-                  </div>
-                </motion.div>
-
-                {/* Remote Users */}
-                {Object.entries(peers).map(([sid, stream]) => (
-                  <motion.div
-                    key={sid}
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    whileHover={{ scale: 1.02 }}
-                    className="bg-gradient-to-r from-green-50 to-green-100 rounded-xl p-4 border border-green-200"
-                  >
-                    <div className="flex items-center space-x-3 mb-3">
-                      <div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
-                        <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <p className="font-medium text-green-900">User</p>
-                        <p className="text-xs text-green-600">{sid.slice(0, 6)}</p>
-                      </div>
-                    </div>
-                    <AudioPlayer stream={stream} />
-                    <div className="mt-2 text-xs text-green-600">🎤 Connected</div>
-                  </motion.div>
-                ))}
-              </div>
-            </motion.div>
+                </div>
+              </motion.div>
+            ))}
+            <div ref={messagesEndRef} />
           </div>
 
-          {/* Chat Section */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="bg-white rounded-2xl shadow-lg border border-gray-200 p-6"
-          >
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Chat</h3>
-            
-            {/* Messages */}
-            <div className="h-80 overflow-y-auto border border-gray-200 rounded-xl p-4 mb-4 bg-gray-50">
-              {messages.length === 0 ? (
-                <div className="text-center text-gray-500 py-8">
-                  <svg className="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                  </svg>
-                  <p className="text-sm">No messages yet</p>
-                  <p className="text-xs">Start the conversation!</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {messages.map((m, i) => (
-                    <motion.div
-                      key={i}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="bg-white rounded-lg p-3 shadow-sm border border-gray-100"
-                    >
-                      <div className="flex items-center space-x-2 mb-1">
-                        <div className="w-6 h-6 bg-gray-300 rounded-full flex items-center justify-center">
-                          <span className="text-xs font-medium text-gray-600">
-                            {m.sid?.slice(0, 2) ?? "U"}
-                          </span>
-                        </div>
-                        <span className="text-xs font-medium text-gray-600">
-                          {m.sid?.slice(0, 6) ?? "User"}
-                        </span>
-                        <span className="text-xs text-gray-400">
-                          {new Date(m.ts).toLocaleTimeString()}
-                        </span>
-                      </div>
-                      <p className="text-sm text-gray-800">{m.text}</p>
-                    </motion.div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Message Input */}
-            <div className="flex space-x-3">
+          {/* Input Area */}
+          <div className="border-t border-gray-200 p-4">
+            <form onSubmit={handleSendMessage} className="flex space-x-4">
               <input
-                className="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                value={text}
-                onChange={e => setText(e.target.value)}
+                ref={inputRef}
+                type="text"
+                value={newMessage}
+                onChange={(e) => {
+                  setNewMessage(e.target.value);
+                  if (!isTyping) setIsTyping(true);
+                }}
+                onKeyPress={handleKeyPress}
                 placeholder="Type your message..."
-                onKeyPress={(e) => e.key === 'Enter' && send()}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
               />
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={send}
-                disabled={!text.trim()}
-                className="bg-blue-500 hover:bg-blue-600 disabled:bg-gray-300 text-white px-6 py-3 rounded-xl font-medium transition-colors duration-200 disabled:cursor-not-allowed"
+              <button
+                type="submit"
+                disabled={!newMessage.trim()}
+                className="bg-blue-500 hover:bg-blue-600 disabled:bg-gray-300 text-white px-6 py-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed"
               >
                 Send
-              </motion.button>
-            </div>
-          </motion.div>
+              </button>
+            </form>
+            {isTyping && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-sm text-gray-500 mt-2"
+              >
+                {user.displayName} is typing...
+              </motion.div>
+            )}
+          </div>
         </div>
+
+        {/* Room Info */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="mt-6 bg-white rounded-xl shadow-lg p-6"
+        >
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Room Information</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="text-center p-4 bg-blue-50 rounded-lg">
+              <div className="text-2xl font-bold text-blue-600">{messages.length}</div>
+              <div className="text-sm text-gray-600">Messages</div>
+            </div>
+            <div className="text-center p-4 bg-green-50 rounded-lg">
+              <div className="text-2xl font-bold text-green-600">1</div>
+              <div className="text-sm text-gray-600">Active Users</div>
+            </div>
+            <div className="text-center p-4 bg-purple-50 rounded-lg">
+              <div className="text-2xl font-bold text-purple-600">Online</div>
+              <div className="text-sm text-gray-600">Status</div>
+            </div>
+          </div>
+        </motion.div>
       </div>
     </div>
   );
 }
+
+export default Room;

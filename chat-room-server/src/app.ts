@@ -3,8 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
-import swaggerUi from 'swagger-ui-express';
-import swaggerJsdoc from 'swagger-jsdoc';
+import authRoutes from './routes/auth.route.js';
 
 const app = express();
 
@@ -17,16 +16,29 @@ app.use(cors({
 }));
 app.use(morgan('dev'));
 
-app.get('/health', (_req, res) => res.json({ ok: true, ts: Date.now() }));
+// Health check endpoint
+app.get('/health', (_req, res) => res.json({ 
+  ok: true, 
+  ts: Date.now(),
+  message: 'Chat Room Server is running!',
+  version: '1.0.0'
+}));
 
-// Minimal Swagger (extend later to scan route files)
-const swaggerSpec = swaggerJsdoc({
-  definition: {
-    openapi: '3.0.3',
-    info: { title: 'Chat Room API', version: '1.0.0' },
-  },
-  apis: [], // you can add './src/routes/**/*.ts' later
+// API routes
+app.use('/api/auth', authRoutes);
+
+// 404 handler
+app.use('*', (_req, res) => {
+  res.status(404).json({ error: 'Route not found' });
 });
-app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+// Global error handler
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('Global error handler:', err);
+  res.status(500).json({ 
+    error: 'Internal server error',
+    message: process.env.NODE_ENV === 'development' ? err.message : 'Something went wrong'
+  });
+});
 
 export default app;
