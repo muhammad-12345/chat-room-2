@@ -1,0 +1,16 @@
+# Ignore everything at root
+/*
+
+# Allow only these to be versioned at root
+!/.gitignore
+!/README.md
+!/chat-room-server/
+!/chat-room-web/
+
+# Ignore build/cache/secrets inside allowed dirs
+chat-room-server/node_modules/
+chat-room-server/dist/
+chat-room-server/.env
+chat-room-web/node_modules/
+chat-room-web/dist/
+chat-room-web/.env

@@ -1,0 +1,37 @@
+/* src/index.css */
+@import "tailwindcss";
+
+@layer components {
+  .card { @apply rounded-2xl shadow p-4 bg-white; }
+  .btn  { @apply inline-flex items-center gap-2 rounded-xl px-4 py-2 font-medium shadow hover:opacity-90 bg-black text-white; }
+  .input{ @apply w-full rounded-xl border px-3 py-2 outline-none focus:ring; }
+}
+
+@layer utilities {
+  .animate-blob {
+    animation: blob 7s infinite;
+  }
+  
+  .animation-delay-2000 {
+    animation-delay: 2s;
+  }
+  
+  .animation-delay-4000 {
+    animation-delay: 4s;
+  }
+}
+
+@keyframes blob {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(30px, -50px) scale(1.1);
+  }
+  66% {
+    transform: translate(-20px, 20px) scale(0.9);
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+}
